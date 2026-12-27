@@ -17,7 +17,6 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.Nullable;
-import org.objectweb.asm.Opcodes;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
@@ -34,7 +33,6 @@ import java.util.List;
 @Mixin(value = FTBUltimine.class, remap = false)
 public abstract class MixinFTBUltimine {
 
-    @Shadow private boolean isBreakingBlock;
     @Unique private List<BlockRecord> ultimine_rewind$currentBlockRecords = null;
     @Unique private BlockPos ultimine_rewind$currentCenterPos = null;
 
@@ -43,22 +41,20 @@ public abstract class MixinFTBUltimine {
 
     /**
      * 在连锁开始时初始化记录列表并记录所有方块
-     * 在isBreakingBlock被设置为true之前立即注入，此时方块还未被破坏
+     * 在dropsAccumulator.start()之前立即注入，此时方块还未被破坏
      */
     @Inject(
             method = "blockBroken",
             at = @At(
-                    value = "FIELD",
-                    target = "Ldev/ftb/mods/ftbultimine/FTBUltimine;isBreakingBlock:Z",
-                    opcode = Opcodes.PUTFIELD,
-                    ordinal = 0,
+                    value = "INVOKE",
+                    target = "Ldev/ftb/mods/ftbultimine/FTBUltimine$DropsAccumulator;start()V",
                     shift = At.Shift.BEFORE
             ),
             remap = false
     )
     private void ultimine_rewind$onUltimineStart(Level world, BlockPos origPos, BlockState state, ServerPlayer player, IntValue xp, CallbackInfoReturnable<EventResult> cir) {
-        // 检查是否即将开始连锁（通过检查条件）
-        if (world instanceof ServerLevel serverLevel && !isBreakingBlock) {
+        // blockBroken 开头已通过 dropsAccumulator.isActive() 排除了重入调用
+        if (world instanceof ServerLevel serverLevel) {
             // 获取玩家数据
             FTBUltiminePlayerData data = getOrCreatePlayerData(player);
 
@@ -77,15 +73,14 @@ public abstract class MixinFTBUltimine {
 
     /**
      * 在连锁结束时保存记录
-     * 在isBreakingBlock被设置回false之后立即注入
+     * 在dropsAccumulator.finish(...)之后立即注入
      */
     @Inject(
             method = "blockBroken",
             at = @At(
-                    value = "FIELD",
-                    target = "Ldev/ftb/mods/ftbultimine/FTBUltimine;isBreakingBlock:Z",
-                    opcode = Opcodes.PUTFIELD,
-                    ordinal = 1,
+                    value = "INVOKE",
+                    target = "Ldev/ftb/mods/ftbultimine/FTBUltimine$DropsAccumulator;finish(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;)V",
+                    ordinal = 0,
                     shift = At.Shift.AFTER
             ),
             remap = false
