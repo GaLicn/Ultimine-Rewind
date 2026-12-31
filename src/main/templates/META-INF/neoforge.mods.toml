@@ -68,7 +68,7 @@ config="${mod_id}.mixins.json"
     modId="ftbultimine"
     type="required"
     # Use a permissive range to tolerate upstream version string variations (e.g. 1.21-2.2.21-neoforge)
-    versionRange="[2100.1.0,)"
+    versionRange="[2101.1.16,)"
     ordering="AFTER"
     side="BOTH"
 

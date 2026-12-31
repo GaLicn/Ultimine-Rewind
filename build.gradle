@@ -123,9 +123,9 @@ configurations {
 }
 
 dependencies {
-    implementation "dev.ftb.mods:ftb-ultimine-neoforge:2101.1.15"
-    implementation "dev.architectury:architectury-neoforge:13.0.1"
-    implementation "dev.ftb.mods:ftb-library-neoforge:2101.1.35"
+    implementation "dev.ftb.mods:ftb-ultimine-neoforge:2101.1.17"
+    implementation "dev.architectury:architectury-neoforge:13.0.11"
+    implementation "dev.ftb.mods:ftb-library-neoforge:2101.1.41"
 
 
     runtimeOnly fileTree(dir: 'libs', includes: ['*.jar'])
