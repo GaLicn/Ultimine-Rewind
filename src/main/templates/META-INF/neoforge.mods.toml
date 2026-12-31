@@ -85,7 +85,7 @@ config="${mod_id}.mixins.json"
 [[dependencies.${mod_id}]]
     modId="ftbultimine"
     type="required"
-    versionRange="[26.1.2.5,27)"
+    versionRange="[26.1.2.6,)"
     ordering="AFTER"
     side="BOTH"
 

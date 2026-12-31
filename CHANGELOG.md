@@ -1,5 +1,17 @@
 # Changelog
 
+## [2.0.1]
+
+### Fixed / 修复
+- 修复 FTB Ultimine 从 `26.1.2.6` 起移除 `isBreakingBlock` 字段后导致的启动崩溃
+  - Fixed a startup crash caused by the removal of `isBreakingBlock` in FTB Ultimine `26.1.2.6`.
+- 每次连锁采集独立保存方块快照，避免嵌套的方块破坏事件干扰撤回记录
+  - Each Ultimine operation now keeps its own block snapshots so nested block breaks cannot interfere with rewind records.
+
+### Changed / 变更
+- 将 FTB Ultimine 的最低兼容版本调整为 `26.1.2.6`
+  - Set `26.1.2.6` as the minimum supported FTB Ultimine version.
+
 ## [2.0.0]
 
 ### Added / 新增

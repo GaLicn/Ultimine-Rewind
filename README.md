@@ -7,7 +7,7 @@
 |---|---|
 | Minecraft | 26.1.2 |
 | NeoForge | 26.1.2.97 |
-| FTB Ultimine | 26.1.2.5 |
+| FTB Ultimine | 26.1.2.6+ |
 | Java | 25 |
 
 ## 构建

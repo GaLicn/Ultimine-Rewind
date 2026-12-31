@@ -1,5 +1,7 @@
 package com.ultimine_rewind.mixin;
 
+import com.llamalad7.mixinextras.sugar.Share;
+import com.llamalad7.mixinextras.sugar.ref.LocalRef;
 import com.ultimine_rewind.data.BlockRecord;
 import com.ultimine_rewind.data.RewindDataManager;
 import dev.ftb.mods.ftbultimine.FTBUltimine;
@@ -13,10 +15,8 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import org.objectweb.asm.Opcodes;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
-import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
@@ -31,19 +31,15 @@ public abstract class MixinFTBUltimine {
     @Shadow
     public abstract FTBUltiminePlayerData getOrCreatePlayerData(net.minecraft.world.entity.player.Player player);
 
-    @Unique
-    private List<BlockRecord> ultimineRewind$records;
-
+    // 从 26.1.2.6 起，连锁挖掘通过独立的 breakBlocksInShape 方法执行。
     @Inject(
             method = "handleBlockBreak",
-            at = @At(
-                    value = "FIELD",
-                    target = "Ldev/ftb/mods/ftbultimine/FTBUltimine;isBreakingBlock:Z",
-                    opcode = Opcodes.PUTFIELD,
-                    ordinal = 0,
-                    shift = At.Shift.AFTER))
+            at = @At(value = "INVOKE",
+                    target = "Ldev/ftb/mods/ftbultimine/FTBUltimine;breakBlocksInShape"),
+            require = 1)
     private void ultimineRewind$capture(LevelAccessor level, BlockPos origin, BlockState state,
-                                       ServerPlayer player, CallbackInfoReturnable<Boolean> callback) {
+                                       ServerPlayer player, CallbackInfoReturnable<Boolean> callback,
+                                       @Share("records") LocalRef<List<BlockRecord>> snapshot) {
         if (!(level instanceof ServerLevel serverLevel)) {
             return;
         }
@@ -53,7 +49,7 @@ public abstract class MixinFTBUltimine {
             return;
         }
 
-        ultimineRewind$records = new ArrayList<>();
+        List<BlockRecord> records = new ArrayList<>();
         for (BlockPos pos : Objects.requireNonNull(data.cachedPositions())) {
             BlockState blockState = serverLevel.getBlockState(pos);
             BlockEntity blockEntity = serverLevel.getBlockEntity(pos);
@@ -61,31 +57,27 @@ public abstract class MixinFTBUltimine {
             // 克隆物品栈可正确保留模组方块映射与物品组件。
             var requiredItem = blockState.getBlock().getCloneItemStack(
                     serverLevel, pos, blockState, false, player);
-            ultimineRewind$records.add(new BlockRecord(pos, blockState, requiredItem, blockEntityData));
+            records.add(new BlockRecord(pos, blockState, requiredItem, blockEntityData));
         }
+        snapshot.set(records);
     }
 
-    @Inject(
-            method = "handleBlockBreak",
-            at = @At(
-                    value = "FIELD",
-                    target = "Ldev/ftb/mods/ftbultimine/FTBUltimine;isBreakingBlock:Z",
-                    opcode = Opcodes.PUTFIELD,
-                    ordinal = 1,
-                    shift = At.Shift.AFTER))
+    // 快照仅在本次调用内共享，嵌套的破坏事件无法消费外层记录。
+    @Inject(method = "handleBlockBreak", at = @At("TAIL"))
     private void ultimineRewind$save(LevelAccessor level, BlockPos origin, BlockState state,
-                                    ServerPlayer player, CallbackInfoReturnable<Boolean> callback) {
-        if (ultimineRewind$records == null || ultimineRewind$records.isEmpty()) {
+                                    ServerPlayer player, CallbackInfoReturnable<Boolean> callback,
+                                    @Share("records") LocalRef<List<BlockRecord>> snapshot) {
+        List<BlockRecord> records = snapshot.get();
+        if (records == null || records.isEmpty()) {
             return;
         }
 
         // 只保留实际已被破坏的位置，避免工具损坏等中断造成错误记录。
-        ultimineRewind$records.removeIf(record -> !level.getBlockState(record.pos()).isAir());
-        if (!ultimineRewind$records.isEmpty()) {
-            RewindDataManager.record(player, ultimineRewind$records, origin);
+        records.removeIf(record -> !level.getBlockState(record.pos()).isAir());
+        if (!records.isEmpty()) {
+            RewindDataManager.record(player, records, origin);
             player.sendOverlayMessage(Component.translatable(
-                    "message.ultimine_rewind.recorded", ultimineRewind$records.size()).withStyle(ChatFormatting.GRAY));
+                    "message.ultimine_rewind.recorded", records.size()).withStyle(ChatFormatting.GRAY));
         }
-        ultimineRewind$records = null;
     }
 }
